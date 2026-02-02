@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>캐릭터 프롬프트 생성기</title>
+    <style>
+        :root { --primary: #38bdf8; --bg: #f8fafc; --card: #ffffff; }
+        body { font-family: 'Pretendard', sans-serif; background: var(--bg); color: #334155; padding: 20px; margin: 0; }
+        .container { max-width: 600px; margin: auto; background: var(--card); padding: 25px; border-radius: 15px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        
+        h1 { font-size: 22px; color: #1e293b; text-align: center; margin-bottom: 30px; }
+        h2 { font-size: 16px; color: #64748b; margin-top: 20px; border-bottom: 2px solid #f1f5f9; padding-bottom: 5px; }
+        
+        /* 문체 및 검색바 */
+        select, input[type="text"] { width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; box-sizing: border-box; font-size: 14px; margin-bottom: 10px; }
+        
+        /* 체크박스 가로 정렬 레이아웃 */
+        .checkbox-group { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px 0; }
+        .tag { background: #f1f5f9; padding: 8px 12px; border-radius: 20px; font-size: 13px; cursor: pointer; display: flex; align-items: center; border: 1px solid #e2e8f0; }
+        .tag input { margin-right: 6px; cursor: pointer; }
+        .tag:hover { background: #e2e8f0; }
+
+        /* 생성 버튼 */
+        .gen-btn { width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer; margin-top: 20px; }
+        .gen-btn:hover { background: #0ea5e9; }
+        
+        /* 결과 영역 */
+        #result { margin-top: 25px; background: #f8fafc; padding: 15px; border-radius: 10px; border: 1px dashed #cbd5e1; font-size: 14px; line-height: 1.6; }
+        .copy-btn { margin-top: 10px; background: #1e293b; color: white; border: none; padding: 10px; border-radius: 5px; cursor: pointer; width: 100%; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>✨ 캐릭터 프롬프트 생성기</h1>
+
+    <h2>📝 문체 선택</h2>
+    <select id="style">
+        <option value="novel">소설형</option>
+        <option value="rpg">RPG 설정형</option>
+        <option value="dark">다크 세계관</option>
+    </select>
+
+    <h2>🔍 키워드 검색</h2>
+    <input type="text" id="search" placeholder="성격 검색 (예: 냉정, 다정...)">
+
+    <h2>✔ 포함할 키워드</h2>
+    <div id="include" class="checkbox-group"></div>
+
+    <h2>❌ 제외할 키워드</h2>
+    <div id="exclude" class="checkbox-group"></div>
+
+    <button class="gen-btn" onclick="generate()">프롬프트 생성하기</button>
+    <div id="result"></div>
+</div>
+
+<script>
+// 데이터는 동일하게 유지
+const data = {
+    base: ["냉정한","다정한","소심한","활발한","충동적인","신중한"],
+    emotion: ["감정억제","감정폭발","감정기복","둔감함","과잉공감"],
+    relation: ["집착형","회피형","헌신형","지배형","의존형"],
+    flaw: ["인정욕구","열등감","신뢰결핍","통제욕","자기혐오"],
+    speech: ["직설적","비꼬는","무뚝뚝","과묵","장황함"],
+    value: ["정의우선","자유중시","힘중심","사랑중심","현실주의"]
+};
+
+const includeSet = new Set();
+const excludeSet = new Set();
+
+function renderCheckboxes(filter="") {
+    ["include","exclude"].forEach(id=>{
+        const box = document.getElementById(id);
+        box.innerHTML = "";
+        Object.values(data).flat()
+            .filter(x => x.includes(filter))
+            .forEach(item=>{
+                const label = document.createElement("label");
+                label.className="tag";
+                const cb = document.createElement("input");
+                cb.type="checkbox";
+                cb.onchange=()=>{
+                    const set = id==="include"?includeSet:excludeSet;
+                    cb.checked?set.add(item):set.delete(item);
+                };
+                label.append(cb, item);
+                box.appendChild(label);
+            });
+    });
+}
+renderCheckboxes();
+
+document.getElementById("search").oninput = e=>{
+    renderCheckboxes(e.target.value);
+};
+
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+function makeDescription(r, style){
+    if(style==="rpg") return `[캐릭터 설정 리포트]\n- 성향: ${r.base}\n- 감정: ${r.emotion}\n- 관계: ${r.relation}\n- 결함: ${r.flaw}\n- 말투: ${r.speech}\n- 가치: ${r.value}`;
+    if(style==="dark") return `그는 ${r.base} 인간이다. 감정은 ${r.emotion} 상태로 뒤틀렸고, 타인과는 ${r.relation} 식으로만 소통한다. ${r.flaw}라는 결함과 ${r.speech} 말투가 그의 어두운 이면을 보여준다.`;
+    return `이 캐릭터는 ${r.base} 성격이며 ${r.emotion} 성향이 두드러집니다. 관계에서는 ${r.relation}을 보이고 ${r.flaw}라는 내면적 결함이 있습니다. 말투는 주로 ${r.speech} 편입니다.`;
+}
+
+function generate(){
+    let r={};
+    for(let key in data){
+        let pool=data[key].filter(x=>!excludeSet.has(x));
+        const inc=pool.filter(x=>includeSet.has(x));
+        if(inc.length>0) pool=inc;
+        r[key]=pool.length?pick(pool):"정보없음";
+    }
+    const style=document.getElementById("style").value;
+    const text=makeDescription(r,style);
+    window.generatedText=text;
+    document.getElementById("result").innerHTML= `<div>${text.replace(/\n/g,"<br>")}</div><button class="copy-btn" onclick="copyText()">복사하기</button>`;
+}
+
+function copyText(){
+    navigator.clipboard.writeText(window.generatedText);
+    alert("프롬프트가 복사되었습니다!");
+}
+</script>
+</body>
+</html>
